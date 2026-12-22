@@ -1,4 +1,5 @@
 import math
+import os
 import re
 import subprocess
 import tempfile
@@ -55,15 +56,57 @@ def sections_from(data):
     return sections
 
 
-def synthesize(text, path):
-    global voice
+def _synthesize_elevenlabs(text, path):
+    """ElevenLabs Flash TTS as 44.1kHz mono WAV. Raises on any failure."""
+    import requests
+    from autotube_llm import check_budget, record_cost
+    key = os.environ.get("ELEVENLABS_API_KEY", "").strip()
+    voice_id = os.environ.get("ELEVENLABS_VOICE_ID", "").strip()
+    if not key or not voice_id:
+        raise RuntimeError("ELEVENLABS_API_KEY / ELEVENLABS_VOICE_ID not set")
+    # Flash/Turbo list price ~$40 per 1M characters; override in .env.
+    price = float(os.environ.get("AUTOTUBE_TTS_PRICE_PER_1M_CHARS", "40"))
+    usd = len(text) * price / 1_000_000
+    from autotube_llm import _usd_inr
+    check_budget(usd * _usd_inr())
+    r = requests.post(
+        "https://api.elevenlabs.io/v1/text-to-speech/" + voice_id,
+        params={"output_format": "pcm_44100"},
+        headers={"xi-api-key": key, "Content-Type": "application/json"},
+        json={"text": text,
+              "model_id": os.environ.get("ELEVENLABS_MODEL_ID",
+                                         "eleven_flash_v2_5")},
+        timeout=120)
+    r.raise_for_status()
+    record_cost("tts", usd, {"provider": "elevenlabs", "chars": len(text)})
+    with wave.open(str(path), "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(44100)
+        wav.writeframes(r.content)
 
+
+def synthesize(text, path):
+    """AUTOTUBE_TTS_PROVIDER=piper (default, local) or elevenlabs.
+
+    ElevenLabs failures fall back to Piper so a render never dies on TTS;
+    budget refusals raise so overspend stops the run visibly.
+    """
+    global voice
+    provider = os.environ.get("AUTOTUBE_TTS_PROVIDER", "piper").strip().lower()
+    if provider == "elevenlabs":
+        try:
+            _synthesize_elevenlabs(text, path)
+            return
+        except RuntimeError:
+            raise
+        except Exception:
+            pass  # fall through to local Piper
     with voice_lock:
         if voice is None:
             voice = PiperVoice.load(
                 "/voices/en_US-ljspeech-medium.onnx"
             )
-
         with wave.open(str(path), "wb") as wav:
             voice.synthesize_wav(text, wav)
 

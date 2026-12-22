@@ -180,7 +180,7 @@
         "url": "http://python:5001/scene-plans",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({videoPayload: $json, sceneImages: '', verifyImages: false}) }}",
+        "jsonBody": "={{ JSON.stringify({videoPayload: $json, sceneImages: '', verifyImages: true}) }}",
         "options": {
           "timeout": 7200000
         }
