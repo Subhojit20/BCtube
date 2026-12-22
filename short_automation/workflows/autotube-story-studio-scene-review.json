@@ -1,0 +1,352 @@
+{
+  "name": "AutoTube Story Studio - Scene Review",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "558222bd-2162-46d1-a05e-7ce14b37e288",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "2fe5a393-eada-4ada-ad77-82e354d77b22",
+              "name": "categories",
+              "value": "mysterious history,human psychology,deep sea mysteries,space mysteries,human body curiosities,animal intelligence,ancient engineering,everyday science,unexpected inventions,geography mysteries",
+              "type": "string"
+            },
+            {
+              "id": "8d1f1c35-bd7e-4145-aa9b-0e8b0e678717",
+              "name": "poolSize",
+              "value": 10,
+              "type": "number"
+            },
+            {
+              "id": "78f502d4-0354-4bc2-9753-f487bea97255",
+              "name": "count",
+              "value": 5,
+              "type": "number"
+            },
+            {
+              "id": "4d7a8af6-1b27-405e-919f-ef7d12eefeae",
+              "name": "visualStyle",
+              "value": "stickman",
+              "type": "string"
+            },
+            {
+              "id": "16956a7d-ae10-4200-8fb0-f95f25055078",
+              "name": "music",
+              "value": true,
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "75e010a1-3d55-4dbd-ae6e-fb40708b42ea",
+      "name": "Story Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://python:5001/research-jobs",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "a3f81d98-18a2-451e-81a2-9603a5632af6",
+      "name": "Start Research Job",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "id": "6cc21e8c-22ce-4992-86b0-91b7b5983d0b",
+      "name": "Wait for Research",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 20,
+        "unit": "seconds"
+      },
+      "position": [
+        720,
+        -180
+      ]
+    },
+    {
+      "id": "24acba79-ed44-4277-b0af-30c8561e0f16",
+      "name": "Check Research Job",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "url": "=http://python:5001/research-jobs/{{ $json.jobId }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "position": [
+        960,
+        -180
+      ]
+    },
+    {
+      "id": "ef6214d1-5618-41ca-b31b-32e74611fdb6",
+      "name": "Research Still Running?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "3398cdac-9f68-4838-98ef-580c361c8ac6",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "running",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        1200,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const job = $input.first().json;\nif (job.status !== 'completed') throw new Error(job.error || 'Research job failed.');\nconst result = job.result;\nif (!result?.success || !Array.isArray(result.candidates) || result.candidates.length < 5)\n  throw new Error(result?.error || 'Five scored topics are required before rendering.');\nreturn [...result.candidates].sort((a,b) => (a.generationOrder ?? a.rank)-(b.generationOrder ?? b.rank)).slice(0,5).map(c => ({\n  json: {...c.videoPayload, batchRank:c.rank, hookScore:c.hookScore, researchReportPath:result.reportPath}\n}));"
+      },
+      "id": "a3f5fc92-49c0-491b-a1c1-2b4e52e6612c",
+      "name": "Prepare Top Five",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "2a967932-0ef8-44cc-9e97-e1e12b6bf88c",
+      "name": "Loop Over Topics",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1680,
+        0
+      ]
+    },
+    {
+      "id": "a43bf607-a5db-4476-bec6-6597c5e3d2f0",
+      "name": "Build Scene Plan",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "http://python:5001/scene-plans",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({videoPayload: $json, sceneImages: '', verifyImages: false}) }}",
+        "options": {
+          "timeout": 7200000
+        }
+      },
+      "position": [
+        1920,
+        180
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "da12a659-0f3a-456c-8468-2f90be43ab48",
+      "name": "Record Scene Plan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "\nconst response = $input.first().json;\nlet source = {};\ntry { source = $('Loop Over Topics').item.json; } catch {}\nconst id = response.planId;\nconst valid = response.success === true && /^[a-f0-9]{32}$/.test(id || '');\nreturn [{json: {\n  rank: source.batchRank, topic: source.topic, hookScore: source.hookScore,\n  success: valid, planId: valid ? id : null,\n  preview: valid ? 'D:\\\\AutoTube\\\\short_automation\\\\videos\\\\scene_plans\\\\' + id + '\\\\preview.jpg' : null,\n  plan: valid ? 'D:\\\\AutoTube\\\\short_automation\\\\videos\\\\scene_plans\\\\' + id + '\\\\plan.json' : null,\n  error: valid ? null : (response.error || response.message || 'Scene planning failed')\n}}];\n"
+      },
+      "position": [
+        2160,
+        180
+      ]
+    },
+    {
+      "id": "d916be91-8696-415a-8570-9c37af7a363d",
+      "name": "Review Illustrations and Copy Plan IDs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "\nconst plans = $input.all().map(i => i.json).sort((a,b) => (a.rank ?? 999)-(b.rank ?? 999));\nreturn [{json: {\n  requested: 5, readyForReview: plans.filter(p => p.success).length,\n  failed: plans.filter(p => !p.success).length, plans,\n  nextStep: 'Open each preview.jpg and plan.json. Copy approved plan IDs into AutoTube Render Reviewed Plans.'\n}}];\n"
+      },
+      "position": [
+        1920,
+        -180
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Story Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Story Settings": {
+      "main": [
+        [
+          {
+            "node": "Start Research Job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Top Five": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Topics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start Research Job": {
+      "main": [
+        [
+          {
+            "node": "Wait for Research",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for Research": {
+      "main": [
+        [
+          {
+            "node": "Check Research Job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Research Job": {
+      "main": [
+        [
+          {
+            "node": "Research Still Running?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Research Still Running?": {
+      "main": [
+        [
+          {
+            "node": "Wait for Research",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Top Five",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Topics": {
+      "main": [
+        [
+          {
+            "node": "Review Illustrations and Copy Plan IDs",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Scene Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Scene Plan": {
+      "main": [
+        [
+          {
+            "node": "Record Scene Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Scene Plan": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Topics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "active": false
+}

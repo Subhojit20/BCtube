@@ -1,0 +1,172 @@
+{
+  "name": "AutoTube Story Studio",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "ac9931db-ee2c-458d-b007-a248b6fb201a",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "story-field-0",
+              "name": "topic",
+              "value": "Why does the deep-sea anglerfish glow?",
+              "type": "string"
+            },
+            {
+              "id": "story-field-1",
+              "name": "category",
+              "value": "deep sea",
+              "type": "string"
+            },
+            {
+              "id": "story-field-2",
+              "name": "researchNotes",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "story-field-3",
+              "name": "imageFiles",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "story-field-4",
+              "name": "music",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "story-visual-style",
+              "name": "visualStyle",
+              "value": "stickman",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d1f68d28-2d44-4968-adc5-79384859be58",
+      "name": "Set Topic",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://ollama:11434/v1/chat/completions",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({model:'llama3.1:8b',stream:false,response_format:{type:'json_object'},temperature:0.55,messages:[{role:'system',content:\"You are an editor creating engaging, accurate vertical illustrated educational shorts. Return only a JSON object with title, description and scenes. Each scene has narration (spoken English), headline (max 52 characters), visual (timeline, comparison, creature, anatomy, process or reveal), labels (array of short strings), setting (archive, city, lab, ocean, clinic or abstract), shot (wide, close or detail), prop (airplane, book, brain, fish, jellyfish, octopus, heart, chart, clock, building, network or object), creatureType (fish, octopus or jellyfish when visual is creature), and action (walk, point, explain, think, surprise, shrug or rest).\\nWrite 5 to 7 scenes totaling roughly 85 to 110 spoken words. Open with a specific intriguing question or surprising fact, build curiosity with concrete details, explain the mechanism or context and end with a satisfying takeaway. No generic calls to action. Keep every scene on the supplied topic.\\nThe video uses full-frame cartoon settings, an original animated guide, and a foreground object. Choose setting and prop to support the exact narration. Vary wide, close and detail shots. Choose a stickman action that expresses the narration in each scene. Use archive or city for history, lab or abstract for psychology, ocean for deep sea, clinic for health. Choose object when none of the listed props fits. Use timeline for chronological events with 2 to 4 labels, comparison for two concepts with exactly 2 labels, process for 2 to 4 steps, anatomy with 1 to 3 labels, reveal with up to 3 labels. Creature is only for fish, octopus or jellyfish. Keep labels short.\\nAvoid invented dates, quotations, studies, sources, causal claims and sensationalism. Use provided research notes as evidence. Without notes keep claims conservative and avoid precise unsupported figures. For psychology distinguish association from causation. For health provide general education, avoid diagnosis or treatment instructions, and do not present uncertain claims as established. Do not claim to have researched or visited links.\"},{role:'user',content:'Topic: '+$('Set Topic').first().json.topic+'\\nCategory: '+$('Set Topic').first().json.category+'\\nResearch notes: '+$('Set Topic').first().json.researchNotes}]}) }}",
+        "options": {
+          "timeout": 600000
+        }
+      },
+      "id": "2fb018ee-0fcd-4432-8c17-df92b7075bd3",
+      "name": "AI Script Writer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const settings = $('Set Topic').first().json;\nif (!settings.topic?.trim()) throw new Error('Set a topic first.');\nconst raw = $input.first().json.choices?.[0]?.message?.content;\nif (!raw) throw new Error('Ollama returned no storyboard.');\nconst story = JSON.parse(raw.replace(/^\\s*```(?:json)?\\s*|\\s*```\\s*$/g, ''));\nconst limits = {timeline:[2,4],comparison:[2,2],creature:[0,2],anatomy:[1,3],process:[2,4],reveal:[0,3]};\nif (!story.title || !Array.isArray(story.scenes) || story.scenes.length < 3 || story.scenes.length > 10) throw new Error('Invalid storyboard. Run again or edit the prompt.');\nfor (const [i,s] of story.scenes.entries()) {\n  const range = limits[s.visual];\n  if (!s.narration?.trim() || s.narration.trim().split(/\\s+/).length > 45 || !s.headline?.trim() || !range || !Array.isArray(s.labels) || s.labels.length < range[0] || s.labels.length > range[1]) throw new Error('Invalid scene '+(i+1)+'. Run again or edit the storyboard.');\n  if (s.visual === 'creature' && !['fish','octopus','jellyfish'].includes(s.creatureType)) s.creatureType = 'fish';\n}\nreturn [{json:{topic:settings.topic,category:settings.category,researchNotes:settings.researchNotes,imageFiles:settings.imageFiles,music:settings.music,visualStyle:settings.visualStyle,title:story.title,description:story.description || '',scenes:story.scenes}}];"
+      },
+      "id": "de964827-9d14-4ebd-a936-30313c61717a",
+      "name": "Parse Script",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://python:5001/generate-synced",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 1800000
+        }
+      },
+      "id": "1b2fedd6-8b02-4e03-a02c-c9b51db8fdff",
+      "name": "Generate Video",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Set Topic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Topic": {
+      "main": [
+        [
+          {
+            "node": "AI Script Writer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Script Writer": {
+      "main": [
+        [
+          {
+            "node": "Parse Script",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Script": {
+      "main": [
+        [
+          {
+            "node": "Generate Video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}

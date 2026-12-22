@@ -1,0 +1,166 @@
+{
+  "name": "AutoTube Pro Studio",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "ac9931db-ee2c-458d-b007-a248b6fb201a",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "68af0a37-ba38-467a-82e0-782a0699e2dd",
+              "name": "topic",
+              "value": "5 useful Azure data engineering tools",
+              "type": "string"
+            },
+            {
+              "id": "71626a23-f231-4e34-b38b-a9244932b633",
+              "name": "renderer",
+              "value": "remotion",
+              "type": "string"
+            },
+            {
+              "id": "c0bd604d-a535-4053-9c0a-d174f48258ce",
+              "name": "music",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "6f456020-c16c-4d93-bbd3-179f94ed9d6c",
+              "name": "demoFile",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "bacdd293-7911-4c60-9b8b-8c6133b89281",
+              "name": "demoScene",
+              "value": 1,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d1f68d28-2d44-4968-adc5-79384859be58",
+      "name": "Set Topic",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://ollama:11434/v1/chat/completions",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n      model: 'llama3.1:8b',\n      stream: false,\n      response_format: { type: 'json_object' },\n      messages: [\n        { role: 'system', content: 'Return only a JSON object with hook (string), content (array of 3 to 5 short spoken points), cta (string), title (string), and description (string). Keep the complete narration concise. Stay strictly on the supplied topic.' },\n        { role: 'user', content: 'Create a YouTube Short about: ' + $('Set Topic').first().json.topic }\n      ],\n      temperature: 0.5\n    }) }}",
+        "options": {
+          "timeout": 600000
+        }
+      },
+      "id": "2fb018ee-0fcd-4432-8c17-df92b7075bd3",
+      "name": "AI Script Writer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst topic = $('Set Topic').first().json.topic;\nif (!topic?.trim()) throw new Error('Set Topic must contain a topic.');\nconst raw = $input.first().json.choices?.[0]?.message?.content;\nif (!raw) throw new Error('Ollama returned no script.');\nconst script = JSON.parse(raw.replace(/^\\s*```(?:json)?\\s*|\\s*```\\s*$/g, ''));\nif (!script.hook || !script.content || !script.cta || !script.title) {\n  throw new Error('The generated script is missing required fields.');\n}\nconst content = Array.isArray(script.content) ? script.content.join('\\n') : String(script.content);\nreturn [{ json: { topic, hook: script.hook, content, cta: script.cta,\n  title: script.title, description: script.description || '' } }];\n"
+      },
+      "id": "de964827-9d14-4ebd-a936-30313c61717a",
+      "name": "Parse Script",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://python:5001/generate-synced",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  topic: $json.topic, hook: $json.hook, content: $json.content,\n  cta: $json.cta, title: $json.title,\n  renderer: $('Set Topic').first().json.renderer,\n  music: $('Set Topic').first().json.music,\n  demoFile: $('Set Topic').first().json.demoFile,\n  demoScene: $('Set Topic').first().json.demoScene\n}) }}",
+        "options": {
+          "timeout": 1800000
+        }
+      },
+      "id": "1b2fedd6-8b02-4e03-a02c-c9b51db8fdff",
+      "name": "Generate Video",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Set Topic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Topic": {
+      "main": [
+        [
+          {
+            "node": "AI Script Writer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Script Writer": {
+      "main": [
+        [
+          {
+            "node": "Parse Script",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Script": {
+      "main": [
+        [
+          {
+            "node": "Generate Video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}

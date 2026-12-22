@@ -52,7 +52,7 @@ def create_text_clip(text, fontsize=60, color='white', duration=5, position='cen
             text=wrapped_text,
             font_size=fontsize,
             color=color,
-            font='Arial-Bold',
+            font='/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
             stroke_color='black',
             stroke_width=4,
             text_align='center',

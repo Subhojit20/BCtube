@@ -1,0 +1,166 @@
+{
+  "name": "AutoTube Reference Story Studio",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "ac9931db-ee2c-458d-b007-a248b6fb201a",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f395d70a-69fc-4405-a687-b62ab6741220",
+              "name": "referenceFile",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "abb2e4b0-6fb2-421d-b5b7-25b77af6921f",
+              "name": "transcript",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "b693bd7e-26aa-4a06-8f75-bb4afd5459d5",
+              "name": "referenceNotes",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "b55f6fa6-3096-4c03-b968-b5109e200759",
+              "name": "referenceUrl",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "eae2c759-d236-417c-8b7e-bbe0cc9cba4c",
+              "name": "topicHint",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "8464cd61-fc4e-42da-9bf8-7adcff13675a",
+              "name": "category",
+              "value": "History",
+              "type": "string"
+            },
+            {
+              "id": "3723cdb3-1698-4a6d-8b81-b9f10d883ec0",
+              "name": "visualStyle",
+              "value": "cinematic",
+              "type": "string"
+            },
+            {
+              "id": "6597fc3a-b1a5-4e07-8bfa-1d337727b4a6",
+              "name": "visualAnalysis",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "05535276-c0de-452c-acdf-d46c75f06e91",
+              "name": "music",
+              "value": true,
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d1f68d28-2d44-4968-adc5-79384859be58",
+      "name": "Set Reference",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://python:5001/reference-story",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 1800000
+        }
+      },
+      "id": "bb1997da-921e-46d0-8e2f-2f193de252ba",
+      "name": "Analyze Reference",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://python:5001/generate-synced",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.videoPayload) }}",
+        "options": {
+          "timeout": 1800000
+        }
+      },
+      "id": "1b2fedd6-8b02-4e03-a02c-c9b51db8fdff",
+      "name": "Generate Video",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Set Reference",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Reference": {
+      "main": [
+        [
+          {
+            "node": "Analyze Reference",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze Reference": {
+      "main": [
+        [
+          {
+            "node": "Generate Video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}

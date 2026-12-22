@@ -1,0 +1,26 @@
+services:
+  python:
+    image: autotube-video:pro
+    build:
+      context: ./scripts
+      dockerfile: Dockerfile.pro
+    command: ["python", "/scripts/video_api_story.py"]
+    environment:
+      AUTOTUBE_RENDERER: remotion
+    volumes:
+      - ./voices:/voices:ro
+      - ./models:/models:ro
+      - ./assets:/assets:ro
+
+  remotion:
+    build:
+      context: ./remotion
+    restart: unless-stopped
+    volumes:
+      - ./videos:/videos
+    networks:
+      - automation-network
+
+  n8n:
+    volumes:
+      - ./videos:/home/node/.n8n-files

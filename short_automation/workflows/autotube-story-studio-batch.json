@@ -1,0 +1,248 @@
+{
+  "name": "AutoTube Story Studio",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "cff4a8b0-7ec5-4de7-a4b3-b964b99d9212",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "2fe5a393-eada-4ada-ad77-82e354d77b22",
+              "name": "categories",
+              "value": "history,psychology,deep sea,health",
+              "type": "string"
+            },
+            {
+              "id": "8d1f1c35-bd7e-4145-aa9b-0e8b0e678717",
+              "name": "poolSize",
+              "value": 10,
+              "type": "number"
+            },
+            {
+              "id": "78f502d4-0354-4bc2-9753-f487bea97255",
+              "name": "count",
+              "value": 5,
+              "type": "number"
+            },
+            {
+              "id": "4d7a8af6-1b27-405e-919f-ef7d12eefeae",
+              "name": "visualStyle",
+              "value": "stickman",
+              "type": "string"
+            },
+            {
+              "id": "16956a7d-ae10-4200-8fb0-f95f25055078",
+              "name": "music",
+              "value": true,
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ffebe57b-6225-4bd7-97fd-5bd69752459f",
+      "name": "Story Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://python:5001/research-topics",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 7200000
+        }
+      },
+      "id": "7a627f4b-11fd-421e-8f86-ebecc8047509",
+      "name": "Research and Score",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const result = $input.first().json;\nif (!result.success || !Array.isArray(result.candidates) || result.candidates.length < 5)\n  throw new Error(result.error || 'Five scored topics are required before rendering.');\nreturn [...result.candidates].sort((a,b) => a.rank-b.rank).slice(0,5).map(c => ({\n  json: {...c.videoPayload, batchRank:c.rank, hookScore:c.hookScore, researchReportPath:result.reportPath}\n}));"
+      },
+      "id": "c50633b0-9cdc-4783-b742-bd79e565006b",
+      "name": "Prepare Top Five",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "e3937790-a129-42bb-af4b-51391ff48ed4",
+      "name": "Loop Over Topics",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://python:5001/generate-synced",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 7200000
+        }
+      },
+      "id": "40a3504e-dfe4-4646-bf1c-ce5eee9f716c",
+      "name": "Generate Video",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        160
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\nlet input = {};\ntry { input = $('Loop Over Topics').item.json; } catch {}\nreturn [{json:{rank:input.batchRank, topic:input.topic, hookScore:input.hookScore,\n  success:response.success === true, videoPath:response.videoPath || null,\n  review:response.review || null, error:response.error || null}}];"
+      },
+      "id": "934a2f45-fb54-40dd-b7ed-aedb6e98b2bf",
+      "name": "Record Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const results = $input.all().map(item => item.json);\nreturn [{json:{requested:5, completed:results.filter(r => r.success).length,\n  failed:results.filter(r => !r.success).length, videos:results}}];"
+      },
+      "id": "5e83d9f4-ce36-4261-8062-ce8b6f9b15ba",
+      "name": "Batch Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        -100
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Story Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Story Settings": {
+      "main": [
+        [
+          {
+            "node": "Research and Score",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Research and Score": {
+      "main": [
+        [
+          {
+            "node": "Prepare Top Five",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Top Five": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Topics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Topics": {
+      "main": [
+        [
+          {
+            "node": "Batch Summary",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Generate Video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Video": {
+      "main": [
+        [
+          {
+            "node": "Record Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Result": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Topics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "active": false
+}

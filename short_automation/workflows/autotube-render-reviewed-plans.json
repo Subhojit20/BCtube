@@ -1,0 +1,223 @@
+{
+  "name": "AutoTube Render Reviewed Plans",
+  "nodes": [
+    {
+      "id": "3eb02f1c-1747-4d14-8e3f-24fa0475b36c",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "parameters": {},
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "ff2cbfbe-a58c-4eec-993b-fae6f976c227",
+      "name": "Set Approved Plan IDs",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "15e5abd3-b099-4dc4-aeba-c203b134a172",
+              "name": "planIds",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "id": "c80af43f-2ee3-4507-a2e3-ddc162225e95",
+      "name": "Validate Approved IDs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "\nconst ids = String($input.first().json.planIds || '').split(/[\\s,]+/).filter(Boolean);\nif (!ids.length || ids.length > 5 || ids.some(id => !/^[a-f0-9]{32}$/.test(id)))\n  throw new Error('Enter 1 to 5 reviewed 32-character plan IDs, separated by commas.');\nif (new Set(ids).size !== ids.length) throw new Error('Remove duplicate plan IDs.');\nreturn ids.map(planId => ({json: {planId}}));\n"
+      },
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "id": "d7d0eccd-86ec-475c-9b50-057fd60837cd",
+      "name": "Loop Over Approved Plans",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "id": "297767f8-939c-477b-8f74-a6e27e07f676",
+      "name": "Load Reviewed Plan",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "http://python:5001/scene-plans/load",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 1800000
+        }
+      },
+      "position": [
+        960,
+        180
+      ]
+    },
+    {
+      "id": "2ffcf07e-110c-41bd-9165-23254a24b1c7",
+      "name": "Generate Video",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "http://python:5001/generate-synced",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 7200000
+        }
+      },
+      "position": [
+        1200,
+        180
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "e1bfce64-fc68-4973-a3d0-be252e14c900",
+      "name": "Record Render Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "\nconst r = $input.first().json;\nlet planId = null;\ntry { planId = $('Loop Over Approved Plans').item.json.planId; } catch {}\nreturn [{json: {planId, success: r.success === true, videoPath: r.videoPath || null,\n  review: r.review || null, error: r.error || r.message || null}}];\n"
+      },
+      "position": [
+        1440,
+        180
+      ]
+    },
+    {
+      "id": "5dfeeb4b-edff-4ff3-97f4-20081be39374",
+      "name": "Render Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "\nconst videos = $input.all().map(i => i.json);\nreturn [{json: {requested: videos.length, completed: videos.filter(v => v.success).length,\n  failed: videos.filter(v => !v.success).length, videos}}];\n"
+      },
+      "position": [
+        960,
+        -180
+      ]
+    }
+  ],
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Set Approved Plan IDs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Approved Plan IDs": {
+      "main": [
+        [
+          {
+            "node": "Validate Approved IDs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Approved IDs": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Approved Plans",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Approved Plans": {
+      "main": [
+        [
+          {
+            "node": "Render Summary",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Load Reviewed Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Reviewed Plan": {
+      "main": [
+        [
+          {
+            "node": "Generate Video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Video": {
+      "main": [
+        [
+          {
+            "node": "Record Render Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Render Result": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Approved Plans",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
