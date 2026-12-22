@@ -1,8 +1,8 @@
-# 🤖 AutoTube - Automated YouTube Shorts Factory
+# 🤖 BCTube - Automated YouTube Shorts Factory
 
 > **Fully automated YouTube Shorts creation system using n8n, AI image generation, and video processing**
 
-AutoTube is a complete automation pipeline for generating, creating, and publishing YouTube Shorts using AI. It combines n8n workflow automation, AI-powered script generation, dynamic image slideshows, text-to-speech, and video editing into one powerful system.
+BCtube is a complete automation pipeline for generating, creating, and publishing YouTube Shorts using AI. It combines n8n workflow automation, AI-powered script generation, dynamic image slideshows, text-to-speech, and video editing into one powerful system.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Docker](https://img.shields.io/badge/Docker-Ready-blue.svg)](https://www.docker.com/)
@@ -23,7 +23,7 @@ AutoTube is a complete automation pipeline for generating, creating, and publish
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
-│                        AutoTube System                          │
+│                        BCtube System                          │
 ├─────────────────────────────────────────────────────────────────┤
 │                                                                 │
 │  ┌──────────┐    ┌─────────┐    ┌──────────┐    ┌──────────┐    │
@@ -67,8 +67,8 @@ AutoTube is a complete automation pipeline for generating, creating, and publish
 
 1. **Clone the repository**
    ```bash
-   git clone https://github.com/Hritikraj8804/Autotube.git
-   cd Autotube
+   git clone https://github.com/Hritikraj8804/BCtube.git
+   cd BCtube
    ```
 
 2. **Configure environment variables**
@@ -107,7 +107,7 @@ AutoTube is a complete automation pipeline for generating, creating, and publish
 5. **Import the workflow**
    - Open n8n at http://localhost:5678
    - Click **Workflows** → **Import from File**
-   - Select `short_automation/workflows/autotube-complete.json`
+   - Select `short_automation/workflows/BCtube-complete.json`
    - Activate the workflow
 
 6. **Download AI model**
@@ -120,7 +120,7 @@ AutoTube is a complete automation pipeline for generating, creating, and publish
 ### Creating Your First Video
 
 1. **Open n8n** at http://localhost:5678
-2. **Find the AutoTube workflow** and open it
+2. **Find the BCtube workflow** and open it
 3. **Configure the Manual Trigger node** with your video topic:
    ```json
    {
@@ -179,7 +179,7 @@ HUGGINGFACE_TOKEN=your_hf_token_here
 
 ### AI Image Generation
 
-AutoTube supports two AI image providers:
+BCtube supports two AI image providers:
 
 **Pollinations.ai** (Default - Free, Unlimited)
 - No API key required
@@ -197,12 +197,12 @@ AutoTube supports two AI image providers:
 ### Project Structure
 
 ```
-Autotube/
+BCtube/
 ├── short_automation/
 │   ├── docker-compose.yml      # Service definitions
 │   ├── .env.example            # Environment template
 │   ├── workflows/              # n8n workflow files
-│   │   └── autotube-complete.json
+│   │   └── BCtube-complete.json
 │   ├── scripts/                # Python automation
 │   │   ├── ai_generator.py     # AI image generation
 │   │   ├── create_video.py     # Video creation
@@ -322,8 +322,8 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ## 📞 Support
 
-- **Issues**: [GitHub Issues](https://github.com/Hritikraj8804/Autotube/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/Hritikraj8804/Autotube/discussions)
+- **Issues**: [GitHub Issues](https://github.com/Hritikraj8804/BCtube/issues)
+- **Discussions**: [GitHub Discussions](https://github.com/Hritikraj8804/BCtube/discussions)
 
 ## 🗺️ Roadmap
 
@@ -338,6 +338,6 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ---
 
-**Made with ❤️ by the AutoTube team**
+**Made with ❤️ by the BCtube team**
 
 *Star ⭐ this repo if you find it useful!*
