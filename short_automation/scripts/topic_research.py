@@ -187,17 +187,13 @@ def discover(categories, warnings):
     return selected
 
 def ask_ollama(system, payload, temperature=.3, predict=1800):
-    base = os.environ.get("AUTOTUBE_OLLAMA_URL", "http://ollama:11434").rstrip("/")
-    model = os.environ.get("AUTOTUBE_RESEARCH_MODEL", "llama3.1:8b")
-    r = requests.post(base + "/api/chat", json={
-        "model": model, "stream": False, "format": "json",
-        "options": {"temperature": temperature, "num_ctx": 4096, "num_predict": predict},
-        "messages": [{"role": "system", "content": system},
-                     {"role": "user", "content": json.dumps(payload, ensure_ascii=False)}]}, timeout=900)
-    r.raise_for_status()
-    raw = r.json()["message"]["content"].strip()
-    fence = chr(96) * 3
-    return json.loads(raw.removeprefix(fence + "json").removeprefix(fence).removesuffix(fence).strip())
+    """Kept name for existing imports; provider is env-configured.
+
+    AUTOTUBE_LLM_PROVIDER=ollama (default, local) or openrouter.
+    See autotube_llm.py for budget guardrails and fallback behaviour.
+    """
+    from autotube_llm import ask_llm
+    return ask_llm(system, payload, temperature=temperature, predict=predict)
 
 DRAFT_PROMPT = """You edit educational YouTube Shorts. Write one distinct, honest story per source.
 Use only that source's excerpt. Paraphrase. Avoid invented facts, statistics and medical advice. Choose a specific surprising angle instead of a generic definition question.
