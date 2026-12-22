@@ -1,4 +1,4 @@
-# 🤖 BCTube - Automated YouTube Shorts Factory
+# 🤖 BCtube - Automated YouTube Shorts Factory
 
 > **Fully automated YouTube Shorts creation system using n8n, AI image generation, and video processing**
 
